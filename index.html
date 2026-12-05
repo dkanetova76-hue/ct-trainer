@@ -1371,7 +1371,17 @@ document.addEventListener('beforeinput', e => {
   const t = e.target; if (!isAns(t)) return;
   const big = e.data && e.data.length > 40;
   if (['insertFromPaste','insertFromPasteAsQuotation','insertFromDrop','insertFromYank'].includes(e.inputType) || big){ e.preventDefault(); pasteBlocked(t); return; }
-  if (e.inputType === 'insertText' && e.data){ const k = secKey(t); ST.typed[k] = (ST.typed[k] || 0) + e.data.length; }
+}, true);
+/* страховка: диктовка, автозамена, автозаполнение и подсказки клавиатуры не всегда дают beforeinput с данными,
+   поэтому рост текста считаем по самому полю: до 40 знаков за одно событие — набор, больше — вставка (откатываем) */
+const LASTV = new WeakMap();
+document.addEventListener('focusin', e => { const t = e.target; if (isAns(t)) LASTV.set(t, t.value); }, true);
+document.addEventListener('input', e => {
+  const t = e.target; if (!isAns(t)) return;
+  const prev = LASTV.has(t) ? LASTV.get(t) : '', d = t.value.length - prev.length;
+  if (d > 40 && !(e.inputType || '').startsWith('history')){ t.value = prev; pasteBlocked(t); return; }   // Ctrl+Z возвращает своё же — не вставка
+  if (d > 0){ const k = secKey(t); ST.typed[k] = (ST.typed[k] || 0) + d; }
+  LASTV.set(t, t.value);
 }, true);
 
 /* ---------------- boot ---------------- */
